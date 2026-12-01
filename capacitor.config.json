@@ -1,0 +1,11 @@
+{
+  "appId": "com.m9r1u5.servicetracker",
+  "appName": "Service Tracker",
+  "webDir": "www",
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_service",
+      "iconColor": "#38bdf8"
+    }
+  }
+}

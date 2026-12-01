@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Service">
+  <title>Service Tracker</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon-192.png" alt="" class="logo">
+      <div>
+        <h1>Service Tracker</h1>
+        <div class="sub" id="todayLabel"></div>
+      </div>
+    </div>
+    <div class="top-btns">
+      <button class="btn primary" id="btnAdd">＋ Vehicle</button>
+      <button class="icon-btn" id="btnSettings" aria-label="Settings">⚙</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="alerts"></div>
+    <div id="vehicleList"></div>
+    <div id="empty" class="empty hidden">
+      <div class="empty-icon">🚗</div>
+      <p>No vehicles yet.</p>
+      <p class="muted">Add your vehicles with their service interval, last service and current km reading.</p>
+    </div>
+  </main>
+
+
+  <!-- Vehicle add / edit -->
+  <dialog id="dlgVehicle">
+    <form method="dialog" id="formVehicle">
+      <h2 id="vehicleTitle">Add vehicle</h2>
+      <div class="grid2">
+        <label>Make<input name="make" required placeholder="Mahindra"></label>
+        <label>Model<input name="model" required placeholder="Karoo"></label>
+      </div>
+      <div class="grid2">
+        <label>Registration no.<input name="reg" required placeholder="ABC 123 GP" autocapitalize="characters"></label>
+        <label>Year<input name="year" type="number" inputmode="numeric" placeholder="2022"></label>
+      </div>
+      <label>Service interval (km)
+        <select name="intervalKm" id="selInterval">
+          <option value="10000">Every 10 000 km</option>
+          <option value="15000" selected>Every 15 000 km</option>
+          <option value="20000">Every 20 000 km</option>
+          <option value="custom">Other…</option>
+        </select>
+      </label>
+      <label id="customKmWrap" class="hidden">Custom interval (km)<input name="customKm" type="number" inputmode="numeric" min="500" step="500"></label>
+      <label>Or at least every (months)<input name="intervalMonths" type="number" inputmode="numeric" min="1" max="60" value="12" required></label>
+      <label>Current km reading<input name="currentKm" type="number" inputmode="numeric" min="0" required></label>
+      <fieldset id="lastServiceSet">
+        <legend>Last service</legend>
+        <div class="grid2">
+          <label>Date<input name="lastDate" type="date" required></label>
+          <label>Km at service<input name="lastKm" type="number" inputmode="numeric" min="0" required></label>
+        </div>
+      </fieldset>
+      <div class="actions">
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+        <button type="submit" class="btn primary" value="save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Update km -->
+  <dialog id="dlgKm">
+    <form method="dialog" id="formKm">
+      <h2>Update km reading</h2>
+      <p class="muted" id="kmVehicleLabel"></p>
+      <label>Odometer (km)<input name="km" type="number" inputmode="numeric" min="0" required></label>
+      <label>Date<input name="date" type="date" required></label>
+      <p class="warn hidden" id="kmWarn"></p>
+      <div class="actions">
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+        <button type="submit" class="btn primary" value="save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Log service -->
+  <dialog id="dlgService">
+    <form method="dialog" id="formService">
+      <h2 id="serviceTitle">Log service</h2>
+      <p class="muted" id="serviceVehicleLabel"></p>
+      <div class="grid2">
+        <label>Date<input name="date" type="date" required></label>
+        <label>Km at service<input name="km" type="number" inputmode="numeric" min="0" required></label>
+      </div>
+      <label>Type
+        <select name="type">
+          <option>Minor service</option>
+          <option>Major service</option>
+          <option>Oil &amp; filter</option>
+          <option>Other</option>
+        </select>
+      </label>
+      <label>Workshop / dealer<input name="workshop" placeholder="Optional"></label>
+      <label>Cost (R)<input name="cost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Optional"></label>
+      <label>Notes<textarea name="notes" rows="3" placeholder="Parts replaced, invoice no., next items…"></textarea></label>
+      <div class="actions">
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+        <button type="submit" class="btn primary" value="save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- History -->
+  <dialog id="dlgHistory" class="tall">
+    <div class="dlg-inner">
+      <h2 id="historyTitle">Service history</h2>
+      <div id="historyBody"></div>
+      <div class="actions">
+        <button type="button" class="btn ghost" data-close>Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Settings -->
+  <dialog id="dlgSettings" class="tall">
+    <form method="dialog" id="formSettings">
+      <h2>Settings</h2>
+      <label>Warn me this many km before due<input name="warnKm" type="number" inputmode="numeric" min="0" step="100"></label>
+      <label>Warn me this many days before due<input name="warnDays" type="number" inputmode="numeric" min="0"></label>
+      <label class="check"><input type="checkbox" name="weeklyReminder"> Weekly reminder (Monday 08:00) to update km readings</label>
+      <div class="actions">
+        <button type="button" class="btn" id="btnNotify">Allow notifications</button>
+        <button type="submit" class="btn primary" value="save">Save</button>
+      </div>
+      <hr>
+      <h3>Backup</h3>
+      <p class="muted">Your data is stored only on this phone. Export a backup before changing phones.</p>
+      <div class="actions">
+        <button type="button" class="btn" id="btnExport">Export backup</button>
+        <button type="button" class="btn" id="btnImport">Import backup</button>
+        <input type="file" id="fileImport" accept="application/json,.json" hidden>
+      </div>
+      <hr>
+      <div class="actions">
+        <button type="button" class="btn" id="btnUpdate">Update</button>
+        <button type="button" class="btn ghost" data-close>Close</button>
+      </div>
+      <p class="muted center" id="versionLabel"></p>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
