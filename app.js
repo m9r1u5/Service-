@@ -299,17 +299,19 @@ if (typeof window !== 'undefined') (function () {
 
   /* Service */
   const fS = $('#formService');
-  function openService(id, serviceId) {
+  function openService(id, serviceId, past) {
     const v = find(id); serviceCtx = { id, serviceId: serviceId || null }; fS.reset();
-    $('#serviceVehicleLabel').textContent = name(v) + ' · ' + v.reg;
-    $('#serviceTitle').textContent = serviceId ? 'Edit service' : 'Log service';
+    $('#serviceVehicleLabel').textContent = name(v) + ' · ' + v.reg + (past ? ' — enter the date and km from the old invoice or service book' : '');
+    $('#serviceTitle').textContent = serviceId ? 'Edit service' : past ? 'Add previous service' : 'Log service';
+    fS.date.max = today();
     if (serviceId) {
       const s = v.services.find(x => x.id === serviceId);
       fS.date.value = s.date; fS.km.value = s.km; fS.type.value = s.type; fS.workshop.value = s.workshop || '';
       fS.cost.value = s.cost || ''; fS.notes.value = s.notes || '';
       if (![...fS.type.options].some(o => o.value === s.type)) { const o = new Option(s.type, s.type); fS.type.add(o); fS.type.value = s.type; }
     } else {
-      fS.date.value = today(); fS.km.value = v.currentKm;
+      if (past) { fS.date.value = ''; fS.km.value = ''; }
+      else { fS.date.value = today(); fS.km.value = v.currentKm; }
     }
     $('#dlgService').showModal();
   }
@@ -331,7 +333,8 @@ if (typeof window !== 'undefined') (function () {
     $('#historyTitle').textContent = name(v) + ' · ' + v.reg;
     const svc = v.services.slice().sort((a, b) => b.date.localeCompare(a.date) || b.km - a.km);
     const total = svc.reduce((t, s) => t + (Number(s.cost) || 0), 0);
-    let html = '<div class="hist-section">Services (' + svc.length + ')' + (total ? ' · total R ' + total.toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '') + '</div>';
+    let html = '<button type="button" class="btn primary" id="btnAddPast" style="width:100%">＋ Add previous service</button>';
+    html += '<div class="hist-section">Services (' + svc.length + ')' + (total ? ' · total R ' + total.toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '') + '</div>';
     if (!svc.length) html += '<p class="muted">No services yet.</p>';
     svc.forEach(s => {
       html += `<div class="hist-item">
@@ -345,6 +348,7 @@ if (typeof window !== 'undefined') (function () {
     html += '<div class="hist-section">Recent km readings</div>';
     log.forEach(p => { html += '<div class="muted">' + fmtDate(p.date) + ' — ' + fmtKm(p.km) + '</div>'; });
     const body = $('#historyBody'); body.innerHTML = html;
+    $('#btnAddPast').onclick = () => openService(v.id, null, true);
     body.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openService(v.id, b.dataset.edit));
     body.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
       if (confirm('Delete this service record?')) { v.services = v.services.filter(s => s.id !== b.dataset.del); save(); openHistory(v.id, true); }
