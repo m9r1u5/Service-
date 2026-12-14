@@ -186,8 +186,14 @@ if (typeof window !== 'undefined') (function () {
           Interval: every ${fmtKm(v.intervalKm)} or ${v.intervalMonths} months, whichever first${s.avg ? '<br>Average use ≈ ' + fmtKm(s.avg * 30) + ' per month' : ''}
           ${est ? '<br>' + est : ''}
         </div>`;
-    } else {
-      body = '<div class="meta">No service recorded yet. Log a service to start tracking.</div>';
+    }
+    if (v.tyres && (v.tyres.front || v.tyres.rear)) {
+      const t = v.tyres, u = ' ' + t.unit;
+      body += '<div class="tyre-line">🛞 Tyres: <b>Front ' + esc(t.front || '–') + '</b> · <b>Rear ' + esc(t.rear || '–') + '</b>' + u +
+        ((t.frontLoaded || t.rearLoaded) ? ' <span class="muted">(loaded ' + esc(t.frontLoaded || '–') + ' / ' + esc(t.rearLoaded || '–') + ')</span>' : '') + '</div>';
+    }
+    if (!s) {
+      body = '<div class="meta">No service recorded yet. Log a service to start tracking.</div>' + body;
     }
     el.innerHTML = `
       <div class="card-head">
@@ -199,6 +205,7 @@ if (typeof window !== 'undefined') (function () {
         <button class="btn primary small" data-act="km">Update km</button>
         <button class="btn small" data-act="service">Log service</button>
         <button class="btn small" data-act="history">History</button>
+        <button class="btn small" data-act="tyres">Tyres</button>
         <button class="btn small ghost" data-act="edit">Edit</button>
       </div>`;
     el.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
@@ -206,6 +213,7 @@ if (typeof window !== 'undefined') (function () {
       if (act === 'km') openKm(v.id);
       else if (act === 'service') openService(v.id);
       else if (act === 'history') openHistory(v.id);
+      else if (act === 'tyres') openTyres(v.id);
       else if (act === 'edit') openVehicle(v.id);
     }));
     return el;
@@ -355,6 +363,53 @@ if (typeof window !== 'undefined') (function () {
     });
     if (!refresh) $('#dlgHistory').showModal();
   }
+
+  /* Tyres */
+  const fT = $('#formTyres');
+  const TO_BAR = { bar: 1, kPa: 0.01, psi: 0.0689476 };
+  const DEC = { bar: 2, kPa: 0, psi: 1 };
+  let tyresId = null, tyreUnit = 'bar';
+  const TFIELDS = ['front', 'rear', 'frontLoaded', 'rearLoaded', 'spare'];
+  const fmtNum = (n, u) => String(Number(n.toFixed(DEC[u])));
+
+  function openTyres(id) {
+    tyresId = id; const v = find(id); fT.reset();
+    const t = v.tyres || {};
+    tyreUnit = t.unit || 'bar';
+    $('#tyresVehicleLabel').textContent = name(v) + ' · ' + v.reg;
+    fT.unit.value = tyreUnit;
+    TFIELDS.forEach(k => { fT[k].value = t[k] || ''; });
+    fT.size.value = t.size || ''; fT.notes.value = t.notes || '';
+    tyreConversions();
+    $('#dlgTyres').showModal();
+  }
+  // Changing the unit converts the numbers already typed in
+  fT.unit.addEventListener('change', () => {
+    const nu = fT.unit.value;
+    TFIELDS.forEach(k => {
+      const n = parseFloat(String(fT[k].value).replace(',', '.'));
+      if (!isNaN(n)) fT[k].value = fmtNum(n * TO_BAR[tyreUnit] / TO_BAR[nu], nu);
+    });
+    tyreUnit = nu; tyreConversions();
+  });
+  fT.addEventListener('input', tyreConversions);
+  function tyreConversions() {
+    const u = fT.unit.value, out = [];
+    [['front', 'Front'], ['rear', 'Rear']].forEach(([k, label]) => {
+      const n = parseFloat(String(fT[k].value).replace(',', '.'));
+      if (isNaN(n)) return;
+      const bar = n * TO_BAR[u];
+      out.push(label + ': ' + ['bar', 'kPa', 'psi'].map(x => fmtNum(bar / TO_BAR[x], x) + ' ' + x).join(' = '));
+    });
+    $('#tyreConv').textContent = out.join('\n');
+  }
+  fT.addEventListener('submit', e => {
+    e.preventDefault();
+    const v = find(tyresId), t = { unit: fT.unit.value, size: fT.size.value.trim(), notes: fT.notes.value.trim() };
+    TFIELDS.forEach(k => { t[k] = String(fT[k].value).replace(',', '.').trim(); });
+    v.tyres = t;
+    $('#dlgTyres').close(); save(); toast('Tyre pressures saved');
+  });
 
   /* Settings */
   const fSet = $('#formSettings');

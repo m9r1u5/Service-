@@ -118,6 +118,45 @@
     </form>
   </dialog>
 
+  <!-- Tyres -->
+  <dialog id="dlgTyres" class="tall">
+    <form method="dialog" id="formTyres">
+      <h2>🛞 Tyre pressures</h2>
+      <p class="muted" id="tyresVehicleLabel"></p>
+      <label>Unit
+        <select name="unit">
+          <option value="bar">bar</option>
+          <option value="kPa">kPa</option>
+          <option value="psi">psi</option>
+        </select>
+      </label>
+      <fieldset>
+        <legend>Normal</legend>
+        <div class="grid2">
+          <label>Front<input name="front" inputmode="decimal" placeholder="e.g. 2.2"></label>
+          <label>Rear<input name="rear" inputmode="decimal" placeholder="e.g. 2.4"></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Fully loaded / towing (optional)</legend>
+        <div class="grid2">
+          <label>Front<input name="frontLoaded" inputmode="decimal"></label>
+          <label>Rear<input name="rearLoaded" inputmode="decimal"></label>
+        </div>
+      </fieldset>
+      <div class="grid2">
+        <label>Spare (optional)<input name="spare" inputmode="decimal"></label>
+        <label>Tyre size (optional)<input name="size" placeholder="e.g. 245/75 R16"></label>
+      </div>
+      <label>Notes<textarea name="notes" rows="2" placeholder="e.g. from door sticker, tyre brand…"></textarea></label>
+      <p class="muted conv" id="tyreConv"></p>
+      <div class="actions">
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+        <button type="submit" class="btn primary" value="save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- History -->
   <dialog id="dlgHistory" class="tall">
     <div class="dlg-inner">
