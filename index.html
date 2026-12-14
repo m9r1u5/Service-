@@ -144,10 +144,14 @@
           <label>Rear<input name="rearLoaded" inputmode="decimal"></label>
         </div>
       </fieldset>
-      <div class="grid2">
-        <label>Spare (optional)<input name="spare" inputmode="decimal"></label>
-        <label>Tyre size (optional)<input name="size" placeholder="e.g. 245/75 R16"></label>
-      </div>
+      <fieldset>
+        <legend>Tyre size</legend>
+        <div class="grid2">
+          <label>Front<input name="sizeFront" placeholder="e.g. 245/75 R16" autocapitalize="characters"></label>
+          <label>Rear<input name="sizeRear" placeholder="same as front" autocapitalize="characters"></label>
+        </div>
+      </fieldset>
+      <label>Spare pressure (optional)<input name="spare" inputmode="decimal"></label>
       <label>Notes<textarea name="notes" rows="2" placeholder="e.g. from door sticker, tyre brand…"></textarea></label>
       <p class="muted conv" id="tyreConv"></p>
       <div class="actions">
@@ -155,6 +159,34 @@
         <button type="submit" class="btn primary" value="save">Save</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Licence disc -->
+  <dialog id="dlgDisc" class="tall">
+    <form method="dialog" id="formDisc">
+      <h2>🪪 Licence disc</h2>
+      <p class="muted" id="discVehicleLabel"></p>
+      <div class="disc-box">
+        <img id="discImg" alt="Licence disc" class="hidden">
+        <div id="discNoImg" class="muted center">No photo yet</div>
+      </div>
+      <p class="muted center small-note">Tap the photo to see it full screen</p>
+      <div class="actions center-actions">
+        <button type="button" class="btn" id="btnDiscCamera">📷 Take photo</button>
+        <button type="button" class="btn" id="btnDiscUpload">🖼 Upload</button>
+        <button type="button" class="btn danger hidden" id="btnDiscRemove">Remove</button>
+      </div>
+      <input type="file" id="fileDiscCamera" accept="image/*" capture="environment" hidden>
+      <input type="file" id="fileDiscUpload" accept="image/*" hidden>
+      <label>Expiry date (you'll get a reminder before it expires)<input type="date" id="discExpiry"></label>
+      <div class="actions">
+        <button type="button" class="btn ghost" data-close>Cancel</button>
+        <button type="submit" class="btn primary" value="save">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="dlgDiscFull" class="full">
+    <img id="discFullImg" alt="Licence disc">
   </dialog>
 
   <!-- History -->

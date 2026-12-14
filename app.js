@@ -102,7 +102,12 @@ if (typeof window !== 'undefined') (function () {
     return { vehicles: [], settings: defaultSettings() };
   }
   function defaultSettings() { return { warnKm: 1000, warnDays: 30, weeklyReminder: true, lastWebNotify: '' }; }
-  function save() { localStorage.setItem(STORE_KEY, JSON.stringify(data)); render(); scheduleNotifications(); }
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
+    catch (e) { toast('Phone storage for this app is full — remove a licence disc photo and try again'); return false; }
+    render(); scheduleNotifications(); return true;
+  }
+  function discDays(v) { return v.disc && v.disc.expiry ? daysBetween(new Date(), parseDate(v.disc.expiry)) : null; }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function find(id) { return data.vehicles.find(v => v.id === id); }
 
@@ -134,6 +139,14 @@ if (typeof window !== 'undefined') (function () {
         const a = document.createElement('div');
         a.className = 'alert ' + s.state;
         a.innerHTML = (s.state === 'over' ? '⛔ <b>' : '⚠️ <b>') + esc(name(v)) + ' (' + esc(v.reg) + ')</b> — ' + esc(reasonText(s));
+        alerts.appendChild(a);
+      }
+      const dd = discDays(v);
+      if (dd !== null && dd <= data.settings.warnDays) {
+        const a = document.createElement('div');
+        a.className = 'alert ' + (dd < 0 ? 'over' : 'soon');
+        a.innerHTML = '🪪 <b>' + esc(name(v)) + ' (' + esc(v.reg) + ')</b> — licence disc ' +
+          (dd < 0 ? 'expired ' + Math.abs(dd) + ' ' + dayWord(dd) + ' ago' : dd === 0 ? 'expires today' : 'expires in ' + dd + ' ' + dayWord(dd));
         alerts.appendChild(a);
       }
       list.appendChild(card(v, s));
@@ -187,10 +200,21 @@ if (typeof window !== 'undefined') (function () {
           ${est ? '<br>' + est : ''}
         </div>`;
     }
-    if (v.tyres && (v.tyres.front || v.tyres.rear)) {
-      const t = v.tyres, u = ' ' + t.unit;
-      body += '<div class="tyre-line">🛞 Tyres: <b>Front ' + esc(t.front || '–') + '</b> · <b>Rear ' + esc(t.rear || '–') + '</b>' + u +
-        ((t.frontLoaded || t.rearLoaded) ? ' <span class="muted">(loaded ' + esc(t.frontLoaded || '–') + ' / ' + esc(t.rearLoaded || '–') + ')</span>' : '') + '</div>';
+    const t = v.tyres || {};
+    const sf = t.sizeFront || t.size || '', sr = t.sizeRear || '';
+    if (t.front || t.rear || sf || sr) {
+      let line = '🛞 Tyres:';
+      if (t.front || t.rear) line += ' <b>Front ' + esc(t.front || '–') + '</b> · <b>Rear ' + esc(t.rear || '–') + '</b> ' + esc(t.unit) +
+        ((t.frontLoaded || t.rearLoaded) ? ' <span class="muted">(loaded ' + esc(t.frontLoaded || '–') + ' / ' + esc(t.rearLoaded || '–') + ')</span>' : '');
+      if (sf || sr) line += '<br>Size: <b>' + (sr && sr !== sf ? 'Front ' + esc(sf || '–') + ' · Rear ' + esc(sr) : esc(sf || sr)) + '</b>';
+      body += '<div class="tyre-line">' + line + '</div>';
+    }
+    const dd = discDays(v);
+    if (v.disc && (v.disc.img || v.disc.expiry)) {
+      const cls = dd === null ? '' : dd < 0 ? ' over' : dd <= data.settings.warnDays ? ' soon' : '';
+      body += '<div class="tyre-line disc-line' + cls + '">🪪 Licence disc' + (v.disc.expiry ? ' expires <b>' + fmtDate(v.disc.expiry) + '</b>' +
+        (dd < 0 ? ' — <b>EXPIRED</b>' : dd <= data.settings.warnDays ? ' — ' + dd + ' ' + dayWord(dd) + ' left' : '') : '') +
+        (v.disc.img ? ' · photo saved' : '') + '</div>';
     }
     if (!s) {
       body = '<div class="meta">No service recorded yet. Log a service to start tracking.</div>' + body;
@@ -206,6 +230,7 @@ if (typeof window !== 'undefined') (function () {
         <button class="btn small" data-act="service">Log service</button>
         <button class="btn small" data-act="history">History</button>
         <button class="btn small" data-act="tyres">Tyres</button>
+        <button class="btn small" data-act="disc">Licence disc</button>
         <button class="btn small ghost" data-act="edit">Edit</button>
       </div>`;
     el.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
@@ -214,6 +239,7 @@ if (typeof window !== 'undefined') (function () {
       else if (act === 'service') openService(v.id);
       else if (act === 'history') openHistory(v.id);
       else if (act === 'tyres') openTyres(v.id);
+      else if (act === 'disc') openDisc(v.id);
       else if (act === 'edit') openVehicle(v.id);
     }));
     return el;
@@ -379,7 +405,7 @@ if (typeof window !== 'undefined') (function () {
     $('#tyresVehicleLabel').textContent = name(v) + ' · ' + v.reg;
     fT.unit.value = tyreUnit;
     TFIELDS.forEach(k => { fT[k].value = t[k] || ''; });
-    fT.size.value = t.size || ''; fT.notes.value = t.notes || '';
+    fT.sizeFront.value = t.sizeFront || t.size || ''; fT.sizeRear.value = t.sizeRear || ''; fT.notes.value = t.notes || '';
     tyreConversions();
     $('#dlgTyres').showModal();
   }
@@ -405,10 +431,63 @@ if (typeof window !== 'undefined') (function () {
   }
   fT.addEventListener('submit', e => {
     e.preventDefault();
-    const v = find(tyresId), t = { unit: fT.unit.value, size: fT.size.value.trim(), notes: fT.notes.value.trim() };
+    const v = find(tyresId), t = { unit: fT.unit.value, sizeFront: fT.sizeFront.value.trim().toUpperCase(), sizeRear: fT.sizeRear.value.trim().toUpperCase(), notes: fT.notes.value.trim() };
     TFIELDS.forEach(k => { t[k] = String(fT[k].value).replace(',', '.').trim(); });
     v.tyres = t;
     $('#dlgTyres').close(); save(); toast('Tyre pressures saved');
+  });
+
+  /* Licence disc */
+  let discId = null, discImg = '';
+  function openDisc(id) {
+    discId = id; const v = find(id); const d = v.disc || {};
+    discImg = d.img || '';
+    $('#discVehicleLabel').textContent = name(v) + ' · ' + v.reg;
+    $('#discExpiry').value = d.expiry || '';
+    showDiscImg();
+    $('#dlgDisc').showModal();
+  }
+  function showDiscImg() {
+    const img = $('#discImg');
+    img.classList.toggle('hidden', !discImg); $('#discNoImg').classList.toggle('hidden', !!discImg);
+    $('#btnDiscRemove').classList.toggle('hidden', !discImg);
+    if (discImg) img.src = discImg; else img.removeAttribute('src');
+  }
+  // Shrink the photo so it fits in the phone's app storage (max 1400 px, JPEG)
+  function shrinkImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file), im = new Image();
+      im.onload = () => {
+        const max = 1400, sc = Math.min(1, max / Math.max(im.width, im.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.8));
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); reject(new Error('img')); };
+      im.src = url;
+    });
+  }
+  async function pickDisc(e) {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    try { discImg = await shrinkImage(f); showDiscImg(); }
+    catch (err) { toast('Could not read that picture'); }
+  }
+  $('#btnDiscCamera').addEventListener('click', () => $('#fileDiscCamera').click());
+  $('#btnDiscUpload').addEventListener('click', () => $('#fileDiscUpload').click());
+  $('#fileDiscCamera').addEventListener('change', pickDisc);
+  $('#fileDiscUpload').addEventListener('change', pickDisc);
+  $('#btnDiscRemove').addEventListener('click', () => { if (confirm('Remove the licence disc photo?')) { discImg = ''; showDiscImg(); } });
+  $('#discImg').addEventListener('click', () => { $('#discFullImg').src = discImg; $('#dlgDiscFull').showModal(); });
+  $('#dlgDiscFull').addEventListener('click', () => $('#dlgDiscFull').close());
+  $('#formDisc').addEventListener('submit', e => {
+    e.preventDefault();
+    const v = find(discId), old = v.disc;
+    v.disc = { img: discImg, expiry: $('#discExpiry').value };
+    if (save()) { $('#dlgDisc').close(); toast('Licence disc saved'); }
+    else v.disc = old;
   });
 
   /* Settings */
@@ -517,6 +596,12 @@ if (typeof window !== 'undefined') (function () {
             const warnDate = new Date(Date.now() + Math.max(0, (s.kmLeft - data.settings.warnKm) / s.avg) * DAY);
             push(base + 3, at8(warnDate), 'Service due soon (km)', label + ' is estimated to be within ' + fmtKm(data.settings.warnKm) + ' of its ' + fmtKm(s.nextKm) + ' service. Update the km reading.');
             push(base + 4, at8(s.projectedKmDate), 'Service due (km)', label + ' is estimated to reach ' + fmtKm(s.nextKm) + ' around now. Update the km reading.');
+          }
+          // Licence disc expiry
+          if (v.disc && v.disc.expiry) {
+            const ex = parseDate(v.disc.expiry);
+            push(base + 51, at8(new Date(ex.getTime() - data.settings.warnDays * DAY)), 'Licence disc expiring', label + ' licence disc expires on ' + fmtDate(ex) + '. Time to renew.');
+            push(base + 52, at8(ex), 'Licence disc expires today', label + ' licence disc expires today.');
           }
           // Overdue: daily nag at 08:00 for the next week
           if (s.state === 'over') {
