@@ -480,8 +480,9 @@ if (typeof window !== 'undefined') (function () {
   $('#fileDiscCamera').addEventListener('change', pickDisc);
   $('#fileDiscUpload').addEventListener('change', pickDisc);
   $('#btnDiscRemove').addEventListener('click', () => { if (confirm('Remove the licence disc photo?')) { discImg = ''; showDiscImg(); } });
-  $('#discImg').addEventListener('click', () => { $('#discFullImg').src = discImg; $('#dlgDiscFull').showModal(); });
-  $('#dlgDiscFull').addEventListener('click', () => $('#dlgDiscFull').close());
+  $('#discImg').addEventListener('click', () => { $('#discFullImg').src = discImg; $('#dlgDiscFull').showModal(); zoomer.reset(true); });
+  $('#btnDiscFullClose').addEventListener('click', () => $('#dlgDiscFull').close());
+  const zoomer = pinchZoom($('#discFullImg'), $('#dlgDiscFull'), () => $('#dlgDiscFull').close());
   $('#formDisc').addEventListener('submit', e => {
     e.preventDefault();
     const v = find(discId), old = v.disc;
@@ -645,3 +646,92 @@ if (typeof window !== 'undefined') (function () {
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 })();
+
+
+/* Pinch to zoom, drag to move, double-tap to zoom in/out. A single tap when not zoomed closes the photo. */
+function pinchZoom(img, box, onTap) {
+  const pts = new Map();
+  let sc = 1, tx = 0, ty = 0;
+  let start = null, moved = false, lastTap = 0, tapTimer = null;
+  const MAX = 8;
+  const apply = () => { img.style.transform = `translate(${tx}px, ${ty}px) scale(${sc})`; };
+  function clamp() {
+    // keep the photo covering the screen when zoomed in, centred when it is smaller
+    const bw = box.clientWidth, bh = box.clientHeight;
+    const w = img.offsetWidth * sc, h = img.offsetHeight * sc;
+    const ox = img.offsetLeft, oy = img.offsetTop;
+    if (w <= bw) tx = (bw - w) / 2 - ox; else tx = Math.min(-ox, Math.max(bw - w - ox, tx));
+    if (h <= bh) ty = (bh - h) / 2 - oy; else ty = Math.min(-oy, Math.max(bh - h - oy, ty));
+  }
+  function zoomAt(newSc, cx, cy) {
+    newSc = Math.max(1, Math.min(MAX, newSc));
+    const ox = img.offsetLeft, oy = img.offsetTop;
+    // keep the point under the fingers in the same place
+    const px = (cx - ox - tx) / sc, py = (cy - oy - ty) / sc;
+    sc = newSc;
+    tx = cx - ox - px * sc; ty = cy - oy - py * sc;
+    clamp(); apply();
+  }
+  function reset(showHint) {
+    sc = 1; tx = 0; ty = 0; img.style.transition = ''; apply();
+    const h = document.getElementById('discFullHint');
+    if (h && showHint) { h.style.opacity = '.75'; setTimeout(() => { h.style.opacity = '0'; }, 2500); }
+  }
+  const boxPt = (e) => { const r = box.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  img.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    img.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, boxPt(e));
+    img.style.transition = '';
+    if (pts.size === 1) moved = false;
+    start = snapshot();
+  });
+  function snapshot() {
+    const p = [...pts.values()];
+    if (p.length >= 2) {
+      return { sc, tx, ty, d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), cx: (p[0].x + p[1].x) / 2, cy: (p[0].y + p[1].y) / 2, n: 2 };
+    }
+    return p.length ? { sc, tx, ty, x: p[0].x, y: p[0].y, n: 1 } : null;
+  }
+  img.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId) || !start) return;
+    pts.set(e.pointerId, boxPt(e));
+    const p = [...pts.values()];
+    if (p.length >= 2 && start.n === 2) {
+      const d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+      const cx = (p[0].x + p[1].x) / 2, cy = (p[0].y + p[1].y) / 2;
+      sc = start.sc; tx = start.tx + (cx - start.cx); ty = start.ty + (cy - start.cy);
+      zoomAt(start.sc * d / start.d, cx, cy);
+      moved = true;
+    } else if (p.length === 1 && start.n === 1) {
+      const dx = p[0].x - start.x, dy = p[0].y - start.y;
+      if (Math.abs(dx) + Math.abs(dy) > 8) moved = true;
+      if (sc > 1) { tx = start.tx + dx; ty = start.ty + dy; clamp(); apply(); }
+    }
+  });
+  function up(e) {
+    if (!pts.has(e.pointerId)) return;
+    const pt = pts.get(e.pointerId);
+    pts.delete(e.pointerId);
+    start = snapshot();   // carry on smoothly with the finger that is left
+    if (pts.size > 0) return;
+    if (sc < 1.05) { sc = 1; clamp(); apply(); }
+    if (moved) return;
+    const now = Date.now();
+    if (now - lastTap < 300) {
+      // double-tap: zoom in where tapped, or back out
+      clearTimeout(tapTimer); lastTap = 0;
+      img.style.transition = 'transform .25s';
+      if (sc > 1.05) { sc = 1; clamp(); apply(); } else zoomAt(3, pt.x, pt.y);
+      return;
+    }
+    lastTap = now;
+    tapTimer = setTimeout(() => { if (sc <= 1.05 && onTap) onTap(); }, 300);
+  }
+  img.addEventListener('pointerup', up);
+  img.addEventListener('pointercancel', up);
+  // tap on the black around the photo closes it when not zoomed
+  box.addEventListener('click', (e) => { if (e.target === box && sc <= 1.05) onTap(); });
+  window.addEventListener('resize', () => { if (box.open) { clamp(); apply(); } });
+  return { reset };
+}

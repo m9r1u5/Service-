@@ -170,7 +170,7 @@
         <img id="discImg" alt="Licence disc" class="hidden">
         <div id="discNoImg" class="muted center">No photo yet</div>
       </div>
-      <p class="muted center small-note">Tap the photo to see it full screen</p>
+      <p class="muted center small-note">Tap the photo to see it full screen – pinch to zoom</p>
       <div class="actions center-actions">
         <button type="button" class="btn" id="btnDiscCamera">📷 Take photo</button>
         <button type="button" class="btn" id="btnDiscUpload">🖼 Upload</button>
@@ -186,7 +186,9 @@
     </form>
   </dialog>
   <dialog id="dlgDiscFull" class="full">
-    <img id="discFullImg" alt="Licence disc">
+    <img id="discFullImg" alt="Licence disc" draggable="false">
+    <button type="button" class="full-close" id="btnDiscFullClose" aria-label="Close">✕</button>
+    <div class="full-hint" id="discFullHint">Pinch or double-tap to zoom</div>
   </dialog>
 
   <!-- History -->

@@ -1,5 +1,5 @@
 /* Service Tracker service worker — offline cache. Bump CACHE when files change. */
-const CACHE = 'service-tracker-v4';
+const CACHE = 'service-tracker-v5';
 const FILES = ['./', './index.html', './style.css', './app.js', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 
